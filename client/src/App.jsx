@@ -3,7 +3,7 @@ import './App.css'
 import Login from './components/Login'
 import Register from './components/Register2'
 import WhatsAppMain from './components/WhatsAppMain'
-import { API_BASE } from './api'
+import { API_BASE, fetchWithTimeout } from './api'
 
 function App() {
   const [currentUser, setCurrentUser] = useState(null)
@@ -32,7 +32,7 @@ function App() {
   useEffect(() => {
     const checkConnection = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/health`, { timeout: 5000 })
+        const response = await fetchWithTimeout(`${API_BASE}/api/health`, {}, 5000)
         setIsConnected(response.ok)
       } catch (err) {
         setIsConnected(false)
@@ -56,16 +56,22 @@ function App() {
     }
   }, [])
 
-  const handleLogin = (user) => {
+  const handleLogin = (user, token) => {
     const normalized = normalizeUser(user)
     setCurrentUser(normalized)
     localStorage.setItem('currentUser', JSON.stringify(normalized))
+    if (token) {
+      localStorage.setItem('authToken', token)
+    }
   }
 
-  const handleRegister = (user) => {
+  const handleRegister = (user, token) => {
     const normalized = normalizeUser(user)
     setCurrentUser(normalized)
     localStorage.setItem('currentUser', JSON.stringify(normalized))
+    if (token) {
+      localStorage.setItem('authToken', token)
+    }
   }
 
   const handleUpdateUser = (updatedUser) => {

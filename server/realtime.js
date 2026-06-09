@@ -8,9 +8,11 @@ import encryptionService from './encryption.js';
 
 export class RealtimeService {
   constructor(httpServer, corsOrigin) {
+    const allowedOrigins = Array.isArray(corsOrigin) ? corsOrigin : [corsOrigin];
+
     this.io = new Server(httpServer, {
       cors: {
-        origin: corsOrigin,
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
         credentials: true
       },

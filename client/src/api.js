@@ -1,38 +1,44 @@
 // Determine the API base URL based on environment
-let API_BASE_URL;
+let API_BASE_URL = '';
+const explicitApiUrl = import.meta.env.VITE_API_URL?.trim();
+const host = window.location.hostname;
+const isLocalhost = host === 'localhost' || host === '127.0.0.1';
+const isProduction = import.meta.env.MODE === 'production';
+const DEFAULT_PRODUCTION_API_URL = 'https://zeps.onrender.com';
 
-// Check if VITE_API_URL is explicitly set
-if (import.meta.env.VITE_API_URL) {
-  API_BASE_URL = import.meta.env.VITE_API_URL;
-} 
-// Development mode
-else if (import.meta.env.MODE === 'development') {
+if (explicitApiUrl) {
+  API_BASE_URL = explicitApiUrl;
+} else if (!isProduction) {
   API_BASE_URL = 'http://localhost:3001';
-}
-// Production mode - require explicit VITE_API_URL or warn
-else {
-  // For production, we need an explicit API URL
-  // If not provided, try common deployment URLs
-  const hostname = window.location.hostname;
-  
-  if (hostname === 'zeps.netlify.app') {
-    // If the site is hosted at zeps.netlify.app and there's no VITE_API_URL,
-    // use the deployed Render backend URL.
-    API_BASE_URL = 'https://zeps.onrender.com';
-    console.info('ℹ️ Host is zeps.netlify.app — using Render backend API URL:', API_BASE_URL);
-  } else {
-    API_BASE_URL = 'http://localhost:3001';
-  }
+} else {
+  API_BASE_URL = DEFAULT_PRODUCTION_API_URL;
+  console.warn('⚠️ VITE_API_URL não definido em produção. Usando fallback:', DEFAULT_PRODUCTION_API_URL);
+  console.warn('Configure VITE_API_URL no Netlify para o backend correto.');
 }
 
 export const API_BASE = API_BASE_URL;
+export const API_TIMEOUT_MS = 10000;
 
-console.log('🔧 API_BASE configurada para:', API_BASE);
+console.log('🔧 API_BASE configurada para:', API_BASE || '(não configurada)');
 console.log('📱 Modo:', import.meta.env.MODE);
 console.log('🌍 Origin:', window.location.origin);
 console.log('🌐 Hostname:', window.location.hostname);
-if (import.meta.env.VITE_API_URL) {
-  console.log('✅ VITE_API_URL definida:', import.meta.env.VITE_API_URL);
+console.log('✅ VITE_API_URL definida:', explicitApiUrl || 'não definida');
+
+export async function fetchWithTimeout(url, options = {}, timeout = API_TIMEOUT_MS) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Tempo esgotado ao conectar com o servidor. Tente novamente em alguns segundos.')
+    }
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function parseApiResponse(response) {

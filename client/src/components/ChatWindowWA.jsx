@@ -114,7 +114,7 @@ function ChatWindowWA({
 
           <div className="contact-details">
             <h2>{selectedContact?.name}</h2>
-            <p>{selectedContact?.online ? 'online' : 'offline'}</p>
+            <p>{selectedContact?.online ? 'online' : 'Visto por último'}</p>
           </div>
         </div>
 

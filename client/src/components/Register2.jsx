@@ -3,7 +3,7 @@ import '../styles/Register.css'
 import AuthLayout from './AuthLayout'
 import ZepsLogo from './ZepsLogo'
 import AvatarSelector from './AvatarSelector'
-import { API_BASE, parseApiResponse } from '../api'
+import { API_BASE, fetchWithTimeout, parseApiResponse } from '../api'
 
 function Register({ onRegister, isConnected, onBackToLogin }) {
   const [isLoading, setIsLoading] = useState(false)
@@ -70,7 +70,7 @@ function Register({ onRegister, isConnected, onBackToLogin }) {
     setApiError('')
     setErrors({})
     try {
-      const response = await fetch(`${API_BASE}/api/auth/register`, {
+      const response = await fetchWithTimeout(`${API_BASE}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -103,7 +103,7 @@ function Register({ onRegister, isConnected, onBackToLogin }) {
         businessProducts: data.user.businessProducts || []
       }
       localStorage.setItem('authToken', data.token)
-      onRegister(savedUser)
+      onRegister(savedUser, data.token)
     } catch (err) {
       setApiError(err.message || 'Erro de conexão')
     } finally {

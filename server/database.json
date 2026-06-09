@@ -137,8 +137,7 @@
         "products": 0
       },
       "createdAt": "2026-06-08T21:44:43.824Z"
-    }
-    ,
+    },
     {
       "id": "1780600000003",
       "name": "Zeps Chat Admin",
@@ -315,6 +314,22 @@
       "fileSize": null,
       "status": "sent",
       "timestamp": "2026-06-08T21:13:47.878Z"
+    },
+    {
+      "id": "1780961492706",
+      "senderId": "1780600000003",
+      "receiverId": "1768252981897",
+      "senderName": "Zeps Chat Admin",
+      "receiverName": "hiago cardoso costa",
+      "senderAvatar": "👨‍💼",
+      "receiverAvatar": "👨‍💼",
+      "content": "e ai",
+      "mediaUrl": null,
+      "mediaType": null,
+      "fileName": null,
+      "fileSize": null,
+      "status": "sent",
+      "timestamp": "2026-06-08T23:31:32.706Z"
     }
   ],
   "contacts": [],

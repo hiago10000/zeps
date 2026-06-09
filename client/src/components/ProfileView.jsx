@@ -134,6 +134,35 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
     }
   }
 
+  const saveBusinessProducts = async (updatedProducts, updatedStats) => {
+    if (!user?.id) {
+      throw new Error('Usuário não identificado')
+    }
+
+    const updatedPayload = {
+      ...draftUser,
+      businessProducts: updatedProducts,
+      stats: updatedStats
+    }
+
+    const response = await fetch(`${API_BASE}/api/users/${user.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedPayload)
+    })
+
+    const data = await response.json()
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao salvar produtose da loja')
+    }
+
+    const updatedUser = data.user || data
+    onUpdateUser?.(updatedUser)
+    localStorage.setItem('currentUser', JSON.stringify(updatedUser))
+    setSaveMessage('✅ Produto publicado com sucesso')
+    setTimeout(() => setSaveMessage(''), 2500)
+  }
+
   const handleProductChange = (e) => {
     const { name, value } = e.target
     setProductForm(prev => ({ ...prev, [name]: value }))
@@ -147,7 +176,7 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
     reader.readAsDataURL(file)
   }
 
-  const addProduct = () => {
+  const addProduct = async () => {
     if (!productForm.title || !productForm.price || !productForm.imageUrl) {
       setStoreError('Título, preço e imagem são obrigatórios')
       return
@@ -160,8 +189,10 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
     }
 
     const updatedProducts = [newProduct, ...(products || [])]
+    const updatedStats = { ...stats, products: updatedProducts.length, sales: stats.sales + 1 }
+
     setProducts(updatedProducts)
-    setStats(prev => ({ ...prev, products: updatedProducts.length, sales: prev.sales + 1 }))
+    setStats(updatedStats)
     setProductForm({ title: '', price: '', description: '', imageUrl: '' })
     setStoreError('')
 
@@ -169,11 +200,18 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
       ...user,
       ...draftUser,
       businessProducts: updatedProducts,
-      stats: { ...stats, products: updatedProducts.length, sales: stats.sales + 1 }
+      stats: updatedStats
     }
 
     onUpdateUser?.(updatedUser)
     localStorage.setItem('currentUser', JSON.stringify(updatedUser))
+
+    try {
+      await saveBusinessProducts(updatedProducts, updatedStats)
+    } catch (err) {
+      console.error('❌ Erro ao publicar produto:', err.message)
+      setStoreError('Erro ao publicar produto. Tente novamente.')
+    }
   }
 
   return (
@@ -333,7 +371,11 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
 
           <div className="info-item">
             <label>✅ Status</label>
-            <p><span className="status-badge online">Online</span></p>
+            <p>
+              <span className={`status-badge ${user?.status === 'online' ? 'online' : 'offline'}`}>
+                {user?.status === 'online' ? 'Online' : 'Visto por último'}
+              </span>
+            </p>
           </div>
         </div>
 
@@ -367,42 +409,44 @@ export default function ProfileView({ user, viewer, onBack, onLogout, onUpdateUs
         <div className="store-section">
           <div className="store-header">
             <div>
-              <h2>Minha Loja</h2>
-              <p>Poste produtos novos diretamente no perfil.</p>
+              <h2>{isOwner ? 'Minha Loja' : 'Loja Empresarial'}</h2>
+              <p>{isOwner ? 'Poste produtos novos diretamente no perfil.' : 'Veja os produtos disponíveis nesta loja.'}</p>
             </div>
           </div>
 
-          <div className="store-form">
-            <div className="store-grid">
-              <label>
-                Nome do Produto
-                <input type="text" name="title" value={productForm.title} onChange={handleProductChange} />
-              </label>
-              <label>
-                Preço
-                <input type="number" name="price" value={productForm.price} onChange={handleProductChange} />
-              </label>
-              <label className="full-width">
-                Descrição
-                <textarea name="description" value={productForm.description} onChange={handleProductChange} rows="3" />
-              </label>
-              <label className="full-width">
-                Foto do Produto
-                <input type="file" accept="image/*" onChange={handleProductImage} />
-              </label>
-            </div>
-
-            {productForm.imageUrl && (
-              <div className="product-preview">
-                <img src={productForm.imageUrl} alt="Prévia produto" />
+          {isOwner && (
+            <div className="store-form">
+              <div className="store-grid">
+                <label>
+                  Nome do Produto
+                  <input type="text" name="title" value={productForm.title} onChange={handleProductChange} />
+                </label>
+                <label>
+                  Preço
+                  <input type="number" name="price" value={productForm.price} onChange={handleProductChange} />
+                </label>
+                <label className="full-width">
+                  Descrição
+                  <textarea name="description" value={productForm.description} onChange={handleProductChange} rows="3" />
+                </label>
+                <label className="full-width">
+                  Foto do Produto
+                  <input type="file" accept="image/*" onChange={handleProductImage} />
+                </label>
               </div>
-            )}
 
-            {storeError && <div className="error-banner">{storeError}</div>}
-            <button className="btn-primary btn-add-product" onClick={addProduct}>
-              Publicar produto
-            </button>
-          </div>
+              {productForm.imageUrl && (
+                <div className="product-preview">
+                  <img src={productForm.imageUrl} alt="Prévia produto" />
+                </div>
+              )}
+
+              {storeError && <div className="error-banner">{storeError}</div>}
+              <button className="btn-primary btn-add-product" onClick={addProduct}>
+                Publicar produto
+              </button>
+            </div>
+          )}
 
           <div className="store-products">
             {products.length ? products.map(product => (

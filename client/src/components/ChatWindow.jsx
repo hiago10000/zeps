@@ -321,7 +321,7 @@ function ChatWindow({ messages = [], currentUser, selectedContact, onSendMessage
               <div>
                 <h1>{selectedContact.name}</h1>
                 <p className="contact-subtitle">
-                  {selectedContact.online ? 'online' : 'offline'}
+                  {selectedContact.online ? 'online' : 'Visto por último'}
                 </p>
               </div>
             </>

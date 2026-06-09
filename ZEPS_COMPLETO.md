@@ -285,3 +285,13 @@ Se encontrar qualquer problema ou tiver sugestões:
 **Status:** 🟢 Ativo e Funcionando
 **Versão:** 2.0 (Com otimizações profissionais)
 **Última atualização:** Dezembro 2024
+chama /api/users
+chama /api/conversations
+chama /api/messages
+Support.jsx
+chama /api/support/info
+Observações importantes
+O login/cadastro do frontend depende diretamente de VITE_API_URL em produção
+O SPA em Netlify precisa de redirect para /index.html para /login funcionar
+O backend local já responde em http://localhost:3001
+Se quiser, posso gerar também um “mapa de chamadas” detalhado só do frontend co

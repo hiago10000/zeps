@@ -1,4 +1,13 @@
 [build]
   command = "npm run build"
   publish = "client/dist"
-  environment = { NODE_VERSION = "18" }
+  environment = {
+    NODE_VERSION = "18",
+    NODE_ENV = "production",
+    VITE_API_URL = "https://zeps.onrender.com"
+  }
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

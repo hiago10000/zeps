@@ -2,7 +2,7 @@ import { useState } from 'react'
 import '../styles/Login.css'
 import AuthLayout from './AuthLayout'
 import ZepsLogo from './ZepsLogo'
-import { API_BASE, parseApiResponse } from '../api'
+import { API_BASE, fetchWithTimeout, parseApiResponse } from '../api'
 
 function Login({ onLogin, onGoToRegister }) {
   const [formData, setFormData] = useState({
@@ -39,22 +39,33 @@ function Login({ onLogin, onGoToRegister }) {
     setInfoMessage('')
     setIsLoading(true)
 
+    if (!formData.email || !formData.password) {
+      setApiError('Preencha email e senha para continuar.')
+      setIsLoading(false)
+      return
+    }
+
     try {
+      if (!API_BASE) {
+        throw new Error('Backend não está configurado. Defina VITE_API_URL no Netlify ou rode o backend publicamente.');
+      }
+
       const loginUrl = `${API_BASE}/api/auth/login`
+      console.log('API_BASE:', API_BASE)
       console.log('🔐 Tentando login em:', loginUrl)
-      console.log('📧 Email:', formData.email)
-      
-      const response = await fetch(loginUrl, {
+      console.log('Enviando login:', formData)
+
+      const response = await fetchWithTimeout(loginUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
-      })
+      }, 10000)
 
-      console.log('📡 Resposta recebida - Status:', response.status, 'StatusText:', response.statusText)
-      
+      console.log('Status HTTP:', response.status, response.statusText)
+
       const data = await parseApiResponse(response)
-      console.log('📦 Dados parseados:', data)
-      
+      console.log('Resposta API:', data)
+
       if (!response.ok) {
         const errorMsg = data.message || data.error || response.statusText || 'Erro desconhecido'
         console.error('❌ Erro no login:', errorMsg)
@@ -66,12 +77,30 @@ function Login({ onLogin, onGoToRegister }) {
         throw new Error('Servidor não retornou token de autenticação')
       }
 
+      if (!data.user) {
+        console.error('❌ Usuário não retornado pela API')
+        throw new Error('Resposta inválida do servidor: usuário ausente')
+      }
+
       console.log('✅ Login bem-sucedido! Token:', data.token.substring(0, 20) + '...')
       localStorage.setItem('authToken', data.token)
-      onLogin(data.user)
+      onLogin(data.user, data.token)
     } catch (err) {
-      console.error('🚨 Erro na função de login:', err)
-      const detailedError = err.message || 'Erro ao fazer login. Verifique o console para mais detalhes.'
+      console.error('🚨 LOGIN ERROR:', err)
+      let detailedError = err.message || 'Erro ao fazer login. Verifique o console para mais detalhes.'
+
+      if (detailedError.includes('Tempo esgotado') || detailedError.includes('timeout')) {
+        detailedError = 'Timeout de 10 segundos. Verifique se a API está acessível.'
+      } else if (detailedError.includes('Failed to fetch') || detailedError.includes('NetworkError')) {
+        detailedError = 'Erro de rede. Não foi possível conectar ao servidor.'
+      } else if (detailedError.includes('Servidor retornou HTML')) {
+        detailedError = 'API offline ou rota incorreta. Verifique o endpoint do backend.'
+      } else if (detailedError.includes('Email não encontrado') || detailedError.includes('Senha incorreta')) {
+        detailedError = detailedError
+      } else if (detailedError.includes('token de autenticação') || detailedError.includes('usuário ausente')) {
+        detailedError = 'Erro interno do servidor. Tente novamente mais tarde.'
+      }
+
       setApiError(detailedError)
     } finally {
       setIsLoading(false)
@@ -91,7 +120,7 @@ function Login({ onLogin, onGoToRegister }) {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/api/auth/recover-request`, {
+      const response = await fetchWithTimeout(`${API_BASE}/api/auth/recover-request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: recoveryData.email.toLowerCase() })
@@ -130,7 +159,7 @@ function Login({ onLogin, onGoToRegister }) {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/api/auth/reset-password`, {
+      const response = await fetchWithTimeout(`${API_BASE}/api/auth/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

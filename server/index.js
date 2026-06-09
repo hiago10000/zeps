@@ -3,6 +3,7 @@
 import express from 'express';
 import { createServer } from 'http';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import db from './database.js';
@@ -27,10 +28,16 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const clientDistPath = path.join(__dirname, '../client/dist');
+const clientDistPath = path.join(__dirname, 'client/dist');
 
 const app = express();
-app.use(express.static(clientDistPath));
+
+if (fs.existsSync(clientDistPath)) {
+  console.log(`📦 Frontend static assets found: ${clientDistPath}`);
+  app.use(express.static(clientDistPath));
+} else {
+  console.warn(`⚠️ Frontend static assets not found at ${clientDistPath}. SPA routes will not be served.`);
+}
 
 app.use(cors());
 app.use(express.json());
@@ -38,7 +45,7 @@ app.use(rateLimiterService.middleware(100, 60000)); // 100 requisições por min
 
 // Health check route
 app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
+  res.status(200).json({ status: 'online' });
 });
 
 
@@ -190,31 +197,35 @@ app.post('/api/auth/register', (req, res) => {
 
 // Login
 app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body;
-  
-  console.log('\n🔐 === LOGIN REQUEST === ');
-  console.log('📧 Email recebido:', email);
-  console.log('🔑 Senha recebida:', password ? '✓ (mascarada)' : '✗ (vazia)');
-  console.log('📍 IP do cliente:', req.ip);
-  
-  if (!email || !password) {
-    console.error('❌ Email ou senha ausente');
-    return res.status(400).json({ message: 'Email e senha são obrigatórios' });
-  }
+  console.log('\nLOGIN REQUEST:', req.body);
 
-  const result = loginUser(email, password);
-  console.log('📤 Resultado do login:', result.success ? '✅ Sucesso' : '❌ Falhou', '-', result.message);
-  
-  if (result.success) {
-    console.log('✅ Retornando token para usuário:', result.user?.name);
-    return res.status(200).json({ 
-      user: result.user,
-      token: result.token 
-    });
+  try {
+    const { email, password } = req.body;
+    console.log('📍 IP do cliente:', req.ip);
+
+    if (!email || !password) {
+      console.error('LOGIN ERROR: Email ou senha ausente');
+      const responseData = { message: 'Email e senha são obrigatórios' };
+      console.log('LOGIN RESPONSE:', responseData);
+      return res.status(400).json(responseData);
+    }
+
+    const result = loginUser(email, password);
+    const responseData = result.success
+      ? { user: result.user, token: result.token }
+      : { message: result.message };
+
+    console.log('LOGIN RESPONSE:', responseData);
+
+    if (result.success) {
+      return res.status(200).json(responseData);
+    }
+
+    return res.status(401).json(responseData);
+  } catch (error) {
+    console.error('LOGIN ERROR:', error);
+    return res.status(500).json({ message: 'Erro interno no login', error: error.message || String(error) });
   }
-  
-  console.error('❌ Login falhou:', result.message);
-  return res.status(401).json({ message: result.message });
 });
 
 // Verificar token
@@ -527,10 +538,17 @@ const isServerless = process.env.VERCEL === '1' || process.env.NOW_REGION
 
 if (!isServerless) {
   const httpServer = createServer(app);
-  const realtimeService = new RealtimeService(httpServer, 'http://localhost:5173');
+  const socketOrigins = [
+    process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+    'https://zeps.netlify.app',
+    'https://zeps.onrender.com'
+  ].filter(Boolean);
+
+  const realtimeService = new RealtimeService(httpServer, socketOrigins);
 
   httpServer.listen(PORT, () => {
-    console.log(`🚀 Servidor rodando em http://localhost:${PORT}`);
+    console.log(`🚀 Servidor rodando na porta ${PORT}`);
+    console.log(`🌐 Socket origin allow list: ${socketOrigins.join(', ')}`);
     console.log(`📁 Banco de dados: database.json`);
   });
 }

@@ -10,8 +10,10 @@ RUN npm ci --production
 # Copy server sources
 COPY server/ .
 
+# Copy built frontend assets so Express can serve the SPA
+COPY client/dist ./client/dist
+
 # Expose port
-ENV PORT=3001
 EXPOSE 3001
 
 # Start server
